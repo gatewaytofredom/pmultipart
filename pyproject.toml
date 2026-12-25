@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "pmultipart"
-version = "0.1.0"
+version = "0.1.1"
 description = "Fast streaming multipart and form-data parser for Python"
 readme = "README.md"
 license = "Apache-2.0"
