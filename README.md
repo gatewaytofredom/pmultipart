@@ -6,7 +6,7 @@
 
 **Fast streaming multipart and form-data parser for Python.**
 
-`pmultipart` is a drop-in replacement for `python-multipart` that eliminates Python regex and byte-scanning bottlenecks in file uploads and form parsing. In parser benchmarks on x86-64 it is up to **14x** faster on forms with many parts and **6.6x** faster on a streamed 10 MB upload (1.9x on Apple M4), with the same API, exceptions and callbacks. A whole upload through a web framework gains much less: see [Benchmarks](#benchmarks).
+`pmultipart` is a drop-in replacement for `python-multipart` that eliminates Python regex and byte-scanning bottlenecks in file uploads and form parsing. In parser benchmarks on x86-64 it is up to **14x** faster on forms with many parts and **6.0x** faster on a streamed 10 MB upload (1.9x on Apple M4), with the same API, exceptions and callbacks. A whole upload through a web framework gains much less: see [Benchmarks](#benchmarks).
 
 ```bash
 pip install pmultipart
@@ -69,21 +69,21 @@ Version 0.1.1 against `python-multipart` 0.0.37 on Python 3.12, `benches/bench_l
 
 | Parser workload | x86-64 (`i5-12400`) | Apple M4 |
 |---|---|---|
-| 10 MB multipart (64 KB chunks) | **6.6x** (3.15 → 0.48 ms) | **1.9x** (0.43 → 0.23 ms) |
-| 50-part multipart (×200) | **14.0x** (37.13 → 2.65 ms) | **13.6x** (21.38 → 1.57 ms) |
-| `parse_options_header` (×20k) | **7.2x** (70.84 → 9.89 ms) | **5.7x** (41.30 → 7.22 ms) |
-| 100-field querystring (×500) | **3.1x** (20.57 → 6.74 ms) | **3.2x** (13.34 → 4.19 ms) |
+| 10 MB multipart (64 KB chunks) | **6.0x** (3.22 → 0.54 ms) | **1.9x** (0.43 → 0.23 ms) |
+| 50-part multipart (×200) | **14.4x** (38.32 → 2.67 ms) | **13.4x** (21.47 → 1.60 ms) |
+| `parse_options_header` (×20k) | **7.2x** (72.72 → 10.11 ms) | **5.8x** (41.22 → 7.10 ms) |
+| 100-field querystring (×500) | **3.1x** (21.25 → 6.89 ms) | **3.1x** (13.16 → 4.20 ms) |
 
-Whole uploads through a framework (`benches/bench_frameworks.py`) include request handling and writing the file, which dominate, so the gain is at most 1.17x:
+Whole uploads through a framework (`benches/bench_frameworks.py`) include request handling and writing the file, which dominate, so the gain is at most 1.15x:
 
 | Upload | x86-64 (`i5-12400`) | Apple M4 |
 |---|---:|---:|
 | Starlette 10 MB upload, 64 KB pieces | 1.06x | 1.07x |
-| Starlette 10 MB upload, one piece | 0.99x | 1.17x |
-| FastAPI 5 MB upload, 64 KB pieces | 1.08x | 1.09x |
-| FastAPI 5 MB upload, one piece | 1.11x | 1.14x |
-| Gradio 10 MB upload, 64 KB pieces | 1.02x | 1.04x |
-| Gradio 10 MB upload, one piece | 1.08x | 1.05x |
+| Starlette 10 MB upload, one piece | 1.04x | 1.15x |
+| FastAPI 5 MB upload, 64 KB pieces | 1.10x | 1.07x |
+| FastAPI 5 MB upload, one piece | 1.06x | 1.14x |
+| Gradio 10 MB upload, 64 KB pieces | 1.04x | 1.04x |
+| Gradio 10 MB upload, one piece | 1.01x | 1.05x |
 
 [BENCHMARKS.md](https://github.com/gatewaytofredom/pmultipart/blob/main/BENCHMARKS.md) has the figures for every version.
 
