@@ -239,6 +239,13 @@ class File:
         self._ext = b""
         if file_name is not None:
             basename = os.path.basename(file_name)
+            # On Windows `basename()` can leave a drive prefix behind (`x:D:foo`, `x/C:foo`), which
+            # would make the later `join()` with UPLOAD_DIR land on another drive.
+            if os.path.splitdrive(basename)[0]:
+                i = 0
+                while basename[i + 1 : i + 2] == b":":
+                    i += 2
+                basename = basename[i:]
             base, ext = os.path.splitext(basename)
             self._file_base = base
             self._ext = ext
