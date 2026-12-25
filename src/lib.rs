@@ -339,7 +339,7 @@ impl OctetStreamParser {
         py: Python<'_>,
         callbacks: Option<Bound<'_, PyDict>>,
         max_size: Option<Bound<'_, PyAny>>,
-    ) -> PyResult<(Self, BaseParser)> {
+    ) -> PyResult<PyClassInitializer<Self>> {
         let (max_f64, max_obj) = match max_size {
             Some(m) => (validate_max_size(&m)?, m.unbind()),
             None => (
@@ -351,15 +351,13 @@ impl OctetStreamParser {
             Some(d) => d.unbind(),
             None => PyDict::new(py).unbind(),
         };
-        Ok((
-            Self {
-                started: false,
-                max_size_f64: max_f64,
-                max_size: max_obj,
-                current_size: 0,
-            },
-            BaseParser { callbacks: cb_dict },
-        ))
+        let parser = Self {
+            started: false,
+            max_size_f64: max_f64,
+            max_size: max_obj,
+            current_size: 0,
+        };
+        Ok(PyClassInitializer::from(BaseParser { callbacks: cb_dict }).add_subclass(parser))
     }
 
     fn write(
@@ -440,7 +438,7 @@ impl QuerystringParser {
         callbacks: Option<Bound<'_, PyDict>>,
         strict_parsing: bool,
         max_size: Option<Bound<'_, PyAny>>,
-    ) -> PyResult<(Self, BaseParser)> {
+    ) -> PyResult<PyClassInitializer<Self>> {
         let (max_f64, max_obj) = match max_size {
             Some(m) => (validate_max_size(&m)?, m.unbind()),
             None => (
@@ -452,17 +450,15 @@ impl QuerystringParser {
             Some(d) => d.unbind(),
             None => PyDict::new(py).unbind(),
         };
-        Ok((
-            Self {
-                state: QS_BEFORE_FIELD,
-                found_sep: false,
-                max_size_f64: max_f64,
-                max_size: max_obj,
-                current_size: 0,
-                strict_parsing,
-            },
-            BaseParser { callbacks: cb_dict },
-        ))
+        let parser = Self {
+            state: QS_BEFORE_FIELD,
+            found_sep: false,
+            max_size_f64: max_f64,
+            max_size: max_obj,
+            current_size: 0,
+            strict_parsing,
+        };
+        Ok(PyClassInitializer::from(BaseParser { callbacks: cb_dict }).add_subclass(parser))
     }
 
     fn write(
@@ -737,7 +733,7 @@ impl MultipartParser {
         max_size: Option<Bound<'_, PyAny>>,
         max_header_count: usize,
         max_header_size: usize,
-    ) -> PyResult<(Self, BaseParser)> {
+    ) -> PyResult<PyClassInitializer<Self>> {
         let b_bytes: Vec<u8> = if let Ok(s) = boundary.cast::<PyString>() {
             encode_latin1(s.to_cow()?.as_ref())?
         } else if let Ok(b) = boundary.cast::<PyBytes>() {
@@ -782,28 +778,26 @@ impl MultipartParser {
             None => PyDict::new(py).unbind(),
         };
 
-        Ok((
-            Self {
-                state: MP_START,
-                index: 0,
-                flags: 0,
-                boundary_vec: full_boundary,
-                boundary: py_boundary,
-                max_size_f64: max_f64,
-                max_size: max_obj,
-                current_size: 0,
-                max_header_count,
-                current_header_count: 0,
-                max_header_size,
-                current_header_size: 0,
-                marks: Marks {
-                    header_field: None,
-                    header_value: None,
-                    part_data: None,
-                },
+        let parser = Self {
+            state: MP_START,
+            index: 0,
+            flags: 0,
+            boundary_vec: full_boundary,
+            boundary: py_boundary,
+            max_size_f64: max_f64,
+            max_size: max_obj,
+            current_size: 0,
+            max_header_count,
+            current_header_count: 0,
+            max_header_size,
+            current_header_size: 0,
+            marks: Marks {
+                header_field: None,
+                header_value: None,
+                part_data: None,
             },
-            BaseParser { callbacks: cb_dict },
-        ))
+        };
+        Ok(PyClassInitializer::from(BaseParser { callbacks: cb_dict }).add_subclass(parser))
     }
 
     fn write(

@@ -91,7 +91,7 @@ Whole uploads through a framework (`benches/bench_frameworks.py`) include reques
 
 ## Under the Hood
 
-- **Zero external runtime dependencies:** Built in Rust with PyO3 (`cp39-abi3` limited API, `gil_used = false` for free-threaded Python 3.13t/3.14t).
+- **Zero external runtime dependencies:** Built in Rust with PyO3 (`cp39-abi3` limited API). The published wheels are for standard CPython; free-threaded Python 3.14t builds from source (`gil_used = false`), and 3.13t is not supported.
 - **Runtime SIMD dispatch:** AVX2 (32 B/iter) and SSE2 (16 B/iter) on x86-64, 64 B/iter 4x-unrolled NEON on ARM64, plus a pure scalar fallback.
 - **PEP 561 typed:** Ships with `py.typed` and `.pyi` stubs verified with `mypy --strict` and `stubtest`.
 - **Battle-tested:** Verified with Hypothesis property-based fuzzing, Rust SIMD alignment tests across offsets `0..32`, `abi3audit --strict`, and Starlette's form tests.
