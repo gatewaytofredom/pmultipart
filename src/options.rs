@@ -16,24 +16,6 @@ fn trim_sp_tab(bytes: &[u8]) -> &[u8] {
 }
 
 #[inline]
-fn trim_start_sp_tab(bytes: &[u8]) -> &[u8] {
-    let mut start = 0;
-    while start < bytes.len() && (bytes[start] == b' ' || bytes[start] == b'\t') {
-        start += 1;
-    }
-    &bytes[start..]
-}
-
-#[inline]
-fn trim_end_sp_tab(bytes: &[u8]) -> &[u8] {
-    let mut end = bytes.len();
-    while end > 0 && (bytes[end - 1] == b' ' || bytes[end - 1] == b'\t') {
-        end -= 1;
-    }
-    &bytes[..end]
-}
-
-#[inline]
 fn latin1_lower_byte(b: u8) -> u8 {
     match b {
         b'A'..=b'Z' | 0xC0..=0xD6 | 0xD8..=0xDE => b + 0x20,
@@ -77,22 +59,28 @@ fn unquote_and_unescape(val: &[u8]) -> Vec<u8> {
     pass2
 }
 
-/// Count unescaped `"` minus `\"` in `s[ind..end]` matching Python's `_parseparam`.
-#[inline]
-fn count_unescaped_quotes(s: &[u8], ind: usize, end: usize) -> usize {
-    let slice = &s[ind..end];
-    let quotes = slice.iter().filter(|&&b| b == b'"').count();
-    let mut escaped = 0usize;
-    let mut i = 0;
-    while i + 1 < slice.len() {
-        if slice[i] == b'\\' && slice[i + 1] == b'"' {
-            escaped += 1;
-            i += 2;
-        } else {
-            i += 1;
+/// Split on every `;` outside a quoted-string, where a backslash escapes the next byte
+/// (RFC 9110 section 5.6.4). Quote and escape state are tracked in one pass, so `\\"` ends
+/// the string instead of being mistaken for an escaped quote.
+fn split_params(input: &[u8]) -> Vec<&[u8]> {
+    let mut segments = Vec::new();
+    let mut start = 0;
+    let mut quoted = false;
+    let mut escaped = false;
+    for (i, &b) in input.iter().enumerate() {
+        if escaped {
+            escaped = false;
+        } else if quoted && b == b'\\' {
+            escaped = true;
+        } else if b == b'"' {
+            quoted = !quoted;
+        } else if b == b';' && !quoted {
+            segments.push(&input[start..i]);
+            start = i + 1;
         }
     }
-    quotes.saturating_sub(escaped)
+    segments.push(&input[start..]);
+    segments
 }
 
 /// Parsed `(content_type, [(key, value), ...])` options header result.
@@ -104,52 +92,22 @@ pub fn parse_options_header_bytes(input: &[u8]) -> OptionsHeader {
         return (Vec::new(), Vec::new());
     }
 
-    let first_semi = find_byte(input, b';');
-    if first_semi.is_none() {
+    if find_byte(input, b';').is_none() {
         let trimmed = trim_sp_tab(input);
         return (to_latin1_lower(trimmed), Vec::new());
     }
 
-    // Mimic _parseparam(";" + s) directly on `input` with virtual leading `;`.
-    let mut segments: Vec<(Vec<u8>, Vec<u8>, bool)> = Vec::new();
-    let mut start: isize = -1; // points to virtual `;` before index 0
-
-    loop {
-        let seg_start = (start + 1) as usize;
-        let mut end = find_byte(&input[seg_start..], b';').map(|o| seg_start + o);
-        let mut ind = seg_start;
-        let mut diff = 0usize;
-        while let Some(e) = end {
-            diff += count_unescaped_quotes(input, ind, e);
-            if diff.is_multiple_of(2) {
-                break;
-            }
-            ind = e + 1;
-            end = if ind < input.len() {
-                find_byte(&input[ind..], b';').map(|o| ind + o)
-            } else {
-                None
-            };
-        }
-        let seg_end = end.unwrap_or(input.len());
-        let seg = &input[seg_start..seg_end];
-
+    let segments = split_params(input).into_iter().map(|seg| {
         if let Some(eq_pos) = find_byte(seg, b'=') {
-            let k = trim_start_sp_tab(trim_end_sp_tab(&seg[..eq_pos]));
-            let v = trim_end_sp_tab(trim_start_sp_tab(&seg[eq_pos + 1..]));
-            segments.push((to_latin1_lower(k), v.to_vec(), true));
+            let k = trim_sp_tab(&seg[..eq_pos]);
+            let v = trim_sp_tab(&seg[eq_pos + 1..]);
+            (to_latin1_lower(k), v.to_vec(), true)
         } else {
-            let trimmed = trim_sp_tab(seg);
-            segments.push((trimmed.to_vec(), Vec::new(), false));
+            (trim_sp_tab(seg).to_vec(), Vec::new(), false)
         }
+    });
 
-        match end {
-            Some(e) => start = e as isize,
-            None => break,
-        }
-    }
-
-    let mut iter = segments.into_iter();
+    let mut iter = segments;
     let first = iter.next().unwrap_or_default();
     let ctype = if first.2 {
         // Reconstruct `key=val` if the first segment happened to contain `=`
