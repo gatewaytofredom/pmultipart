@@ -31,7 +31,7 @@ const MP_HEADER_VALUE_START: u8 = 4;
 const MP_HEADER_VALUE: u8 = 5;
 const MP_HEADER_VALUE_ALMOST_DONE: u8 = 6;
 const MP_HEADERS_ALMOST_DONE: u8 = 7;
-// 8 = PART_DATA_START (unused in loop, kept for enum parity)
+const MP_PART_DATA_START: u8 = 8;
 const MP_PART_DATA: u8 = 9;
 // 10 = PART_DATA_END (unused in loop, kept for enum parity)
 const MP_END_BOUNDARY: u8 = 11;
@@ -959,9 +959,9 @@ impl MultipartParser {
                 MP_HEADER_FIELD_START => {
                     if bytes[ui..length].starts_with(b"\r\n") {
                         call_event(&on_headers_finished, py)?;
-                        slf.marks.part_data = Some((ui + 2) as isize);
-                        index = 0;
-                        state = MP_PART_DATA;
+                        index = 2;
+                        flags = 0;
+                        state = MP_PART_DATA_START;
                         i += 2;
                         continue;
                     }
@@ -1122,8 +1122,72 @@ impl MultipartParser {
                         ));
                     }
                     call_event(&on_headers_finished, py)?;
-                    slf.marks.part_data = Some((ui + 1) as isize);
-                    state = MP_PART_DATA;
+                    index = 2;
+                    flags = 0;
+                    state = MP_PART_DATA_START;
+                }
+                // RFC 2046 section 5.1.1: a part may have headers and no body, so the CRLF that
+                // ended the headers can also begin the next delimiter. `index` starts at 2 to count
+                // that CRLF, which is never part of the data.
+                MP_PART_DATA_START => {
+                    // Set when these bytes turn out to be data: what to replay from the delimiter.
+                    let mut replay: Option<&[u8]> = None;
+                    let mut replay_buf;
+                    if index == 2 && c != b'-' {
+                        replay = Some(&[]);
+                    } else if index < boundary_length {
+                        if boundary[index] == c {
+                            index += 1;
+                        } else {
+                            replay = Some(&boundary[2..index]);
+                        }
+                    } else if index == boundary_length {
+                        if c == b'\r' {
+                            flags |= FLAG_PART_BOUNDARY;
+                            index += 1;
+                        } else if c == b'-' {
+                            flags |= FLAG_LAST_BOUNDARY;
+                            index += 1;
+                        } else if c == b' ' || c == b'\t' {
+                            index = 0;
+                            state = MP_BOUNDARY_PADDING;
+                        } else {
+                            replay = Some(&boundary[2..]);
+                        }
+                    } else if flags & FLAG_PART_BOUNDARY != 0 && c == b'\n' {
+                        flags = 0;
+                        call_event(&on_part_end, py)?;
+                        call_event(&on_part_begin, py)?;
+                        current_header_count = 0;
+                        current_header_size = 0;
+                        index = 0;
+                        state = MP_HEADER_FIELD_START;
+                    } else if flags & FLAG_LAST_BOUNDARY != 0 && c == b'-' {
+                        flags = 0;
+                        call_event(&on_part_end, py)?;
+                        call_event(&on_end, py)?;
+                        state = MP_END;
+                    } else {
+                        replay_buf = boundary[2..].to_vec();
+                        replay_buf.push(if flags & FLAG_PART_BOUNDARY != 0 {
+                            b'\r'
+                        } else {
+                            b'-'
+                        });
+                        replay = Some(&replay_buf);
+                    }
+
+                    if let Some(seen) = replay {
+                        if !seen.is_empty() {
+                            let seen = PyBytes::new(py, seen);
+                            call_data(&on_part_data, py, seen.as_any(), 0, seen.as_bytes().len())?;
+                        }
+                        flags = 0;
+                        index = 0;
+                        slf.marks.part_data = Some(i);
+                        state = MP_PART_DATA;
+                        continue; // Look at this byte again as part data.
+                    }
                 }
                 MP_PART_DATA => {
                     let mut prev_index = index;
