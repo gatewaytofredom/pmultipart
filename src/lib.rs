@@ -1076,6 +1076,16 @@ impl MultipartParser {
                             Some(ui),
                         ));
                     }
+                    // A lone LF would be read as a line break by some parsers and not by others.
+                    if let Some(off) = find_byte(&bytes[ui..end], b'\n') {
+                        let lf = ui + off;
+                        return Err(raise_parse_error(
+                            py,
+                            "MultipartParseError",
+                            &format!("Found bare LF in header value at {lf}"),
+                            Some(lf),
+                        ));
+                    }
                     if let Some(cr_pos) = cr {
                         i = cr_pos as isize;
                         Self::emit_data_callback(
