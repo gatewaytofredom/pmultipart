@@ -1,31 +1,36 @@
 # Benchmarks by version
 
 Every commit on `main` that changes the code was built as a release wheel and timed with the same
-`benches/bench_local.py`, on Python 3.12 against python-multipart 0.0.37. Each cell is the median over
-rounds in which the versions were interleaved, and reads `pmultipart time (times faster than the
-reference)`. 0.1.1 is the last row of each table.
+`benches/bench_local.py`, on Python 3.12 against python-multipart 0.0.37. Each cell is the median over rounds in which
+the versions were interleaved, and reads `this library's time (times faster than the reference)`.
+0.1.1 is the last row of each table.
+
+The x86-64 machine is a desktop in use. Its 10 MB case ranges from 0.49 to 0.67 ms here,
+including between commits that do not touch the parser, so treat differences in that column as noise.
 
 ## x86-64 (i5-12400, Linux; 31 rounds, pinned to one core)
 
 | Version | 100-field Querystring x500 | 10MB Multipart (64KB chunks) | 50-part Multipart x200 | parse_options_header x20k |
 |---|---:|---:|---:|---:|
-| 0.1.0 | 7.02 ms (2.94x) | 0.49 ms (6.51x) | 2.57 ms (14.53x) | 9.77 ms (7.26x) |
-| after #6: Track quote and escape state when splitting header parameters | 6.86 ms (3.01x) | 0.51 ms (6.16x) | 2.49 ms (14.96x) | 9.97 ms (7.15x) |
-| after #7: Strip repeated Windows drive prefixes from upload filenames | 6.80 ms (3.04x) | 0.50 ms (6.32x) | 2.48 ms (15.06x) | 10.00 ms (7.10x) |
-| after #8: End a header-only part at the delimiter that follows it | 6.81 ms (3.02x) | 0.50 ms (6.54x) | 2.54 ms (14.73x) | 9.82 ms (7.23x) |
-| after #9: Reject a bare LF inside a part header value | 6.81 ms (3.06x) | 0.49 ms (6.55x) | 2.67 ms (14.01x) | 9.79 ms (7.25x) |
-| after #10: Apply MAX_FIELDS and MAX_FIELD_SIZE to multipart forms | 6.74 ms (3.05x) | 0.48 ms (6.56x) | 2.65 ms (14.01x) | 9.89 ms (7.16x) |
+| 0.1.0 | 7.08 ms (2.94x) | 0.67 ms (4.96x) | 2.58 ms (14.64x) | 9.90 ms (7.30x) |
+| after #6: Track quote and escape state when splitting header parameters | 6.87 ms (3.07x) | 0.49 ms (6.73x) | 2.49 ms (15.09x) | 10.12 ms (7.04x) |
+| after #7: Strip repeated Windows drive prefixes from upload filenames | 6.87 ms (3.07x) | 0.53 ms (6.25x) | 2.51 ms (15.06x) | 10.23 ms (7.09x) |
+| after #8: End a header-only part at the delimiter that follows it | 6.92 ms (3.04x) | 0.51 ms (6.33x) | 2.54 ms (14.87x) | 10.02 ms (7.21x) |
+| after #9: Reject a bare LF inside a part header value | 6.89 ms (3.10x) | 0.60 ms (5.67x) | 2.70 ms (14.06x) | 10.07 ms (7.18x) |
+| after #10: Apply MAX_FIELDS and MAX_FIELD_SIZE to multipart forms | 6.85 ms (3.05x) | 0.61 ms (5.48x) | 2.69 ms (14.16x) | 10.01 ms (7.19x) |
+| after #12: Upgrade PyO3 to 0.29.3 | 6.89 ms (3.08x) | 0.54 ms (5.96x) | 2.67 ms (14.35x) | 10.11 ms (7.19x) |
 
 ## Apple M4 (macOS; 7 rounds)
 
 | Version | 100-field Querystring x500 | 10MB Multipart (64KB chunks) | 50-part Multipart x200 | parse_options_header x20k |
 |---|---:|---:|---:|---:|
-| 0.1.0 | 4.14 ms (3.18x) | 0.23 ms (1.87x) | 1.52 ms (13.93x) | 6.86 ms (6.00x) |
-| after #6: Track quote and escape state when splitting header parameters | 4.17 ms (3.19x) | 0.23 ms (1.87x) | 1.52 ms (14.05x) | 7.09 ms (5.77x) |
-| after #7: Strip repeated Windows drive prefixes from upload filenames | 4.14 ms (3.21x) | 0.23 ms (1.83x) | 1.53 ms (13.84x) | 7.11 ms (5.83x) |
-| after #8: End a header-only part at the delimiter that follows it | 4.17 ms (3.18x) | 0.23 ms (1.87x) | 1.53 ms (13.86x) | 7.15 ms (5.75x) |
-| after #9: Reject a bare LF inside a part header value | 4.14 ms (3.19x) | 0.23 ms (1.83x) | 1.57 ms (13.55x) | 7.12 ms (5.72x) |
-| after #10: Apply MAX_FIELDS and MAX_FIELD_SIZE to multipart forms | 4.19 ms (3.18x) | 0.23 ms (1.87x) | 1.57 ms (13.62x) | 7.22 ms (5.72x) |
+| 0.1.0 | 4.13 ms (3.21x) | 0.23 ms (1.87x) | 1.51 ms (14.22x) | 6.78 ms (6.08x) |
+| after #6: Track quote and escape state when splitting header parameters | 4.17 ms (3.16x) | 0.23 ms (1.87x) | 1.54 ms (14.03x) | 7.11 ms (5.79x) |
+| after #7: Strip repeated Windows drive prefixes from upload filenames | 4.13 ms (3.19x) | 0.23 ms (1.83x) | 1.51 ms (14.20x) | 7.10 ms (5.81x) |
+| after #8: End a header-only part at the delimiter that follows it | 4.16 ms (3.17x) | 0.23 ms (1.87x) | 1.56 ms (13.72x) | 6.98 ms (5.88x) |
+| after #9: Reject a bare LF inside a part header value | 4.13 ms (3.19x) | 0.24 ms (1.79x) | 1.57 ms (13.66x) | 7.00 ms (5.88x) |
+| after #10: Apply MAX_FIELDS and MAX_FIELD_SIZE to multipart forms | 4.21 ms (3.15x) | 0.23 ms (1.87x) | 1.61 ms (13.40x) | 7.09 ms (5.80x) |
+| after #12: Upgrade PyO3 to 0.29.3 | 4.20 ms (3.13x) | 0.23 ms (1.87x) | 1.60 ms (13.42x) | 7.10 ms (5.81x) |
 
 ## Framework uploads
 
@@ -34,9 +39,9 @@ Gradio 6.34.0 and python-multipart 0.0.37. Each cell is `python-multipart time �
 
 | Upload | 0.1.0, x86-64 | 0.1.1, x86-64 | 0.1.0, M4 | 0.1.1, M4 |
 |---|---:|---:|---:|---:|
-| Starlette 10 MB upload, 64 KB pieces | 20.21 → 18.20 ms (1.11x) | 20.04 → 18.82 ms (1.06x) | 13.09 → 12.13 ms (1.08x) | 12.94 → 12.08 ms (1.07x) |
-| Starlette 10 MB upload, one piece | 21.86 → 21.16 ms (1.03x) | 21.12 → 21.42 ms (0.99x) | 4.72 → 4.13 ms (1.14x) | 4.74 → 4.07 ms (1.17x) |
-| FastAPI 5 MB upload, 64 KB pieces | 10.50 → 9.81 ms (1.07x) | 10.69 → 9.88 ms (1.08x) | 6.88 → 6.44 ms (1.07x) | 6.89 → 6.29 ms (1.09x) |
-| FastAPI 5 MB upload, one piece | 8.23 → 7.99 ms (1.03x) | 8.60 → 7.76 ms (1.11x) | 2.82 → 2.46 ms (1.15x) | 2.77 → 2.43 ms (1.14x) |
-| Gradio 10 MB upload, 64 KB pieces | 40.97 → 39.38 ms (1.04x) | 42.91 → 42.21 ms (1.02x) | 23.29 → 22.36 ms (1.04x) | 23.39 → 22.50 ms (1.04x) |
-| Gradio 10 MB upload, one piece | 39.33 → 39.27 ms (1.00x) | 39.71 → 36.83 ms (1.08x) | 13.05 → 12.39 ms (1.05x) | 13.06 → 12.44 ms (1.05x) |
+| Starlette 10 MB upload, 64 KB pieces | 20.76 → 18.43 ms (1.13x) | 20.74 → 19.49 ms (1.06x) | 12.99 → 12.02 ms (1.08x) | 13.01 → 12.12 ms (1.07x) |
+| Starlette 10 MB upload, one piece | 22.91 → 23.10 ms (0.99x) | 21.96 → 21.04 ms (1.04x) | 4.67 → 4.08 ms (1.14x) | 4.68 → 4.05 ms (1.15x) |
+| FastAPI 5 MB upload, 64 KB pieces | 11.72 → 10.96 ms (1.07x) | 10.35 → 9.44 ms (1.10x) | 6.93 → 6.26 ms (1.11x) | 6.94 → 6.50 ms (1.07x) |
+| FastAPI 5 MB upload, one piece | 8.65 → 8.37 ms (1.03x) | 7.79 → 7.33 ms (1.06x) | 2.82 → 2.46 ms (1.15x) | 2.80 → 2.46 ms (1.14x) |
+| Gradio 10 MB upload, 64 KB pieces | 42.64 → 41.09 ms (1.04x) | 42.67 → 41.10 ms (1.04x) | 23.42 → 22.65 ms (1.03x) | 23.52 → 22.63 ms (1.04x) |
+| Gradio 10 MB upload, one piece | 37.34 → 36.91 ms (1.01x) | 38.05 → 37.79 ms (1.01x) | 13.06 → 12.41 ms (1.05x) | 13.14 → 12.49 ms (1.05x) |
